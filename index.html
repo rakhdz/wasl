@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>بوابة الجمعية - النسخة المطورة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #28a745;
+            --danger: #dc3545;
+            --dark: #121212;
+            --card: #1e1e1e;
+            --text: #ffffff;
+        }
+
+        body {
+            font-family: 'Alexandria', sans-serif;
+            background-color: var(--dark);
+            color: var(--text);
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; min-height: 100vh;
+        }
+
+        .container { width: 100%; max-width: 500px; margin: 0 auto; padding: 20px; box-sizing: border-box; }
+        
+        .header-logo { text-align: center; padding: 20px 0; }
+        .header-logo i { font-size: 45px; color: var(--primary); margin-bottom: 10px; }
+
+        .btn-action {
+            width: 100%; padding: 18px; border-radius: 15px; border: none;
+            font-family: 'Alexandria'; font-size: 1.1rem; font-weight: 700;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            gap: 12px; color: white; transition: 0.2s; margin-bottom: 10px;
+        }
+        .bg-green { background: var(--primary); }
+        .bg-red { background: var(--danger); }
+
+        .form-card { display: none; background: var(--card); padding: 20px; border-radius: 20px; }
+        
+        input, select, textarea {
+            width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333;
+            background: #2a2a2a; color: white; font-family: 'Alexandria'; margin: 5px 0; box-sizing: border-box;
+        }
+
+        .item-entry { background: #252525; padding: 10px; border-radius: 12px; margin-bottom: 8px; border: 1px solid #333; }
+        .item-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 5px; }
+
+        .total-display {
+            background: #000; padding: 15px; border-radius: 15px; text-align: center;
+            font-size: 1.4rem; font-weight: 700; color: var(--primary); border: 2px dashed var(--primary); margin: 15px 0;
+        }
+
+        /* تنسيق الوصل - مخفي عن الشاشة ويظهر عند الطباعة أو التحويل لصورة */
+        #printArea {
+            background: white; color: black; width: 210mm; min-height: 148.5mm;
+            position: fixed; left: -9999px; top: 0; padding: 25px 35px; box-sizing: border-box; direction: rtl;
+            display: flex; flex-direction: column;
+        }
+
+        .p-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 8px; }
+        .p-title { text-align: center; font-size: 1.6rem; font-weight: 700; margin: 10px 0; text-decoration: underline; }
+        .p-info { display: flex; justify-content: space-between; font-weight: 700; margin: 10px 0; font-size: 1rem; }
+        
+        .p-table { width: 100%; border-collapse: collapse; margin-top: 5px; }
+        .p-table th, .p-table td { border: 1.5px solid #000; padding: 6px; text-align: center; font-weight: 700; font-size: 0.9rem; }
+
+        .p-notes { border: 1px solid #000; margin-top: 10px; padding: 8px; font-size: 0.9rem; min-height: 40px; }
+
+        .footer-wrap { margin-top: auto; padding-top: 10px; }
+        .p-footer { display: flex; justify-content: space-between; align-items: flex-end; font-weight: 700; }
+        .sig-box { height: 60px; width: 140px; border-bottom: 1.5px solid #000; margin: 5px auto 0; }
+
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body * { visibility: hidden !important; }
+            #printArea, #printArea * { visibility: visible !important; }
+            #printArea { 
+                position: absolute !important; 
+                left: 0 !important; 
+                top: 0 !important; 
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 15mm !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-logo" id="logoWrap">
+        <i class="fas fa-hand-holding-heart"></i>
+        <h2 style="margin: 0;">جمعية رعاية الأيتام الخيرية</h2>
+    </div>
+
+    <div id="mainMenu" class="container">
+        <button class="btn-action bg-green" onclick="initForm('receive')">
+            <i class="fas fa-file-import"></i> إستلام تبرع
+        </button>
+        <button class="btn-action bg-red" onclick="initForm('delivery')">
+            <i class="fas fa-file-export"></i> تسليم تبرع
+        </button>
+    </div>
+
+    <div class="form-card" id="formCard">
+        <h3 id="formTitle" style="text-align: center; margin-bottom: 15px;"></h3>
+        
+        <label>إسم الشخص المعني:</label>
+        <input type="text" id="donorName" placeholder="الاسم الكامل">
+
+        <label>رقم الهاتف:</label>
+        <input type="tel" id="donorPhone" placeholder="06XXXXXXXX">
+
+        <label>طبيعة العملية:</label>
+        <select id="donationType" onchange="toggleInputs()">
+            <option value="cash">نقدي (DZD)</option>
+            <option value="item">عيني (مواد)</option>
+        </select>
+
+        <div id="cashInput">
+            <label>المبلغ:</label>
+            <input type="number" id="cashVal" oninput="doCalc()">
+        </div>
+
+        <div id="itemInput" style="display:none;">
+            <div id="itemsContainer">
+                <div class="item-entry">
+                    <div class="item-grid">
+                        <input type="text" class="i-name" placeholder="المادة">
+                        <input type="number" class="i-qty" placeholder="كمية" oninput="doCalc()">
+                        <input type="number" class="i-price" placeholder="سعر" oninput="doCalc()">
+                    </div>
+                </div>
+            </div>
+            <button onclick="addRow()" style="background:none; border:1px solid var(--primary); color:white; width:100%; padding:10px; border-radius:10px; margin-top:8px;">+ إضافة مادة</button>
+        </div>
+
+        <label>ملاحظات:</label>
+        <textarea id="userNotes" placeholder="أدخل ملاحظاتك هنا..."></textarea>
+
+        <div class="total-display">المجموع: <span id="totalTxt">0</span> د.ج</div>
+
+        <button class="btn-action bg-green" onclick="render('pdf')"><i class="fas fa-print"></i> طباعة الوصل</button>
+        <button class="btn-action" style="background:#444;" onclick="render('jpg')"><i class="fas fa-image"></i> حفظ في المعرض</button>
+        <button onclick="location.reload()" style="background:none; border:none; color:#888; width:100%; margin-top:10px;">عودة</button>
+    </div>
+</div>
+
+<div id="printArea">
+    <div class="p-header">
+        <div>
+            <h1 style="margin:0; font-size: 1.5rem;">جمعية رعاية الأيتام الخيرية</h1>
+            <p style="margin:3px 0; font-weight:700;">الونزة - ولاية تبسة</p>
+            <p style="margin:0; font-weight:700;">الهاتف: 06.58.16.24.73</p>
+        </div>
+        <div style="text-align: left;">
+            <svg id="barcode"></svg>
+            <p id="serialNum" style="margin:0; font-weight:700; text-align:center; font-family: monospace; letter-spacing: 2px; font-size: 0.9rem;"></p>
+        </div>
+    </div>
+
+    <div class="p-title" id="pTitle">وصل</div>
+    
+    <div class="p-info">
+        <div>
+            <p style="margin: 2px 0;">السيد(ة): <span id="pName"></span></p>
+            <p style="margin: 2px 0;">الهاتف: <span id="pPhone"></span></p>
+        </div>
+        <div style="text-align: left;">
+            <span id="pDate"></span>
+        </div>
+    </div>
+
+    <div id="pContent" style="flex-grow: 1;"></div>
+
+    <div class="p-notes">
+        <strong>ملاحظات:</strong>
+        <div id="pNoteContent"></div>
+    </div>
+
+    <div class="footer-wrap">
+        <div style="text-align: left; margin-bottom: 10px;">
+            <h2 style="border: 2px solid #000; padding: 5px 15px; display: inline-block; background: #eee; margin:0; font-size: 1.2rem;">الإجمالي: <span id="pTotal"></span> د.ج</h2>
+        </div>
+
+        <div class="p-footer">
+            <div class="stamp-section">
+                <span>ختم وتوقيع الجمعية</span>
+                <div style="height: 90px;"></div>
+            </div>
+            <div id="pSigArea" style="text-align:center;">
+                <span>إمضاء المعني</span>
+                <div class="sig-box"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = '';
+
+    function initForm(m) {
+        currentMode = m;
+        document.getElementById('logoWrap').style.display = 'none';
+        document.getElementById('mainMenu').style.display = 'none';
+        document.getElementById('formCard').style.display = 'block';
+        document.getElementById('formTitle').innerText = (m === 'receive' ? 'إستلام تبرع' : 'تسليم تبرع');
+        document.getElementById('pTitle').innerText = (m === 'receive' ? 'وصل إستلام تبرع' : 'وصل تسليم تبرع');
+        document.getElementById('pSigArea').style.visibility = (m === 'delivery' ? 'visible' : 'hidden');
+    }
+
+    function toggleInputs() {
+        const t = document.getElementById('donationType').value;
+        document.getElementById('cashInput').style.display = (t === 'cash' ? 'block' : 'none');
+        document.getElementById('itemInput').style.display = (t === 'item' ? 'block' : 'none');
+        doCalc();
+    }
+
+    function addRow() {
+        const div = document.createElement('div');
+        div.className = 'item-entry';
+        div.innerHTML = `<div class="item-grid"><input type="text" class="i-name" placeholder="المادة"><input type="number" class="i-qty" placeholder="كمية" oninput="doCalc()"><input type="number" class="i-price" placeholder="سعر" oninput="doCalc()"></div><i class="fas fa-trash" style="color:var(--danger); font-size:0.8rem; margin-top:5px;" onclick="this.parentElement.remove(); doCalc();"></i>`;
+        document.getElementById('itemsContainer').appendChild(div);
+    }
+
+    function doCalc() {
+        const type = document.getElementById('donationType').value;
+        let total = 0;
+        if(type === 'cash') {
+            total = parseFloat(document.getElementById('cashVal').value) || 0;
+        } else {
+            const qtys = document.querySelectorAll('.i-qty');
+            const prices = document.querySelectorAll('.i-price');
+            qtys.forEach((q, i) => total += (parseFloat(q.value) || 0) * (parseFloat(prices[i].value) || 0));
+        }
+        document.getElementById('totalTxt').innerText = total.toLocaleString();
+        return total;
+    }
+
+    async function render(format) {
+        const total = doCalc();
+        const area = document.getElementById('printArea');
+        
+        // تعبئة البيانات في الوصل
+        document.getElementById('pName').innerText = document.getElementById('donorName').value || "..................";
+        document.getElementById('pPhone').innerText = document.getElementById('donorPhone').value || "..................";
+        document.getElementById('pNoteContent').innerText = document.getElementById('userNotes').value || "لا توجد ملاحظات";
+        
+        const now = new Date();
+        document.getElementById('pDate').innerText = now.toLocaleDateString('ar-DZ') + " " + now.toLocaleTimeString('ar-DZ', {hour: '2-digit', minute:'2-digit'});
+
+        const randomSerial = Math.floor(10000000 + Math.random() * 90000000);
+        document.getElementById('serialNum').innerText = randomSerial;
+        document.getElementById('pTotal').innerText = total.toLocaleString();
+
+        JsBarcode("#barcode", randomSerial.toString(), { format: "CODE128", width: 2, height: 35, displayValue: false });
+
+        let html = "";
+        if(document.getElementById('donationType').value === 'cash') {
+            html = `<div style="font-size:1.1rem; border:1.5px solid #000; padding:15px; font-weight:700; margin: 15px 0;">نوع العملية: نقدي <span style="margin-right:50px;">المبلغ: ${total.toLocaleString()} د.ج</span></div>`;
+        } else {
+            html = `<table class="p-table"><thead><tr><th>المادة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>`;
+            const ns = document.querySelectorAll('.i-name');
+            const qs = document.querySelectorAll('.i-qty');
+            const ps = document.querySelectorAll('.i-price');
+            ns.forEach((n, i) => {
+                if(n.value) {
+                    let sub = (parseFloat(qs[i].value) || 0) * (parseFloat(ps[i].value) || 0);
+                    html += `<tr><td>${n.value}</td><td>${qs[i].value}</td><td>${ps[i].value}</td><td>${sub.toLocaleString()}</td></tr>`;
+                }
+            });
+            html += `</tbody></table>`;
+        }
+        document.getElementById('pContent').innerHTML = html;
+
+        if(format === 'pdf') {
+            window.print();
+        } else {
+            // معالجة الحفظ كصورة للهاتف
+            area.style.left = "0"; // إظهار المؤقت للمعالجة
+            
+            try {
+                const canvas = await html2canvas(area, {
+                    scale: 3, // دقة عالية للطباعة
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: "#ffffff"
+                });
+                
+                const imgData = canvas.toDataURL('image/jpeg', 0.9);
+                
+                // إنشاء عنصر تحميل وهمي
+                const link = document.createElement('a');
+                link.href = imgData;
+                link.download = `Receipt_${randomSerial}.jpg`;
+                
+                // إضافة الرابط للمستند ثن حذفه (ضروري لبعض إصدارات أندرويد)
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                alert("تم استخراج الصورة بنجاح! تفقد مجلد التنزيلات أو المعرض.");
+            } catch (err) {
+                alert("حدث خطأ أثناء حفظ الصورة: " + err);
+            } finally {
+                area.style.left = "-9999px"; // إعادة إخفاء الوصل
+            }
+        }
+    }
+</script>
+</body>
+</html>
